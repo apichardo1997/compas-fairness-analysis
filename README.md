@@ -1,25 +1,25 @@
 # Algorithmic Fairness Analysis: Who Bears the Cost of COMPAS Errors?
 
-An analysis of racial and demographic disparities in the COMPAS recidivism prediction algorithm, moving beyond documenting *that* bias exists to investigating *what predicts* who is harmed by algorithmic errors.
+Most analyses of the COMPAS recidivism algorithm stop at showing *that* racial bias exists. This project goes further and asks *what predicts* who gets misclassified, and whether those patterns differ across racial groups.
 
 ## Motivation
 
-In 2016, ProPublica's investigation revealed that COMPAS — a widely used criminal risk assessment tool — produced higher false positive rates for Black defendants than white defendants. Their analysis documented the disparity through descriptive statistics.
+ProPublica's 2016 investigation showed that COMPAS, the criminal risk assessment tool used across the US, produces higher false positive rates for Black defendants than white defendants. That work was largely descriptive.
 
-This project extends that work by asking a different question: **what features predict who gets misclassified?** Using regression modeling, generalized additive models, and gradient boosting with SHAP interpretability, we identify which demographic and criminal history factors drive error disparities and how those factors interact across racial groups.
+I wanted to dig into the *why*. Instead of just documenting the disparity, I built predictive models to figure out which demographic and criminal history features actually drive these errors, and how they interact with race. The analysis uses logistic regression, GAMs, and XGBoost with SHAP to get at those patterns from different angles.
 
 ## Key Findings
 
-**COMPAS is wrong 37% of the time** — more than 1 in 3 predictions are errors.
+**COMPAS is wrong 37% of the time.** More than 1 in 3 predictions are errors, and those errors are not random.
 
-The errors are not random. Four patterns emerged consistently across models:
+Four patterns came up consistently across models:
 
-| Finding | Evidence |
+| Finding | What the data shows |
 |---------|----------|
-| **Age affects Black defendants differently** | The age × race interaction is the strongest predictor in linear models (coef = +0.44). Older Black defendants face higher misclassification rates — a disparity ProPublica's original analysis did not surface. |
-| **Criminal history "helps" COMPAS for Black defendants** | Black defendants *without* prior records are more likely to be misclassified. COMPAS is more accurate when it has criminal history data to rely on (coef = -0.26). |
-| **Error types differ by race** | Separating false positives from false negatives (AUC 0.80 and 0.81 respectively) reveals that Black defendants disproportionately receive false positives (wrongly labeled dangerous at 24.4%), while white defendants receive more false negatives (wrongly labeled safe at 17.7%). |
-| **Non-linear effects matter** | The GAM (AUC = 0.62) and XGBoost (AUC = 0.70) models substantially outperform linear models (AUC = 0.57), confirming that the relationship between predictors and errors is non-linear — something quadratic terms alone cannot capture. |
+| **Age affects Black defendants differently** | The age x race interaction is the strongest predictor in the linear models (coef = +0.44). Older Black defendants face higher misclassification rates, something ProPublica's original analysis didn't pick up. |
+| **Criminal history "helps" COMPAS for Black defendants** | Black defendants *without* prior records are more likely to be misclassified. COMPAS seems more accurate when it has criminal history data to work with (coef = -0.26). |
+| **Error types split along racial lines** | Separating false positives from false negatives (AUC 0.80 and 0.81) shows that Black defendants disproportionately get false positives (wrongly labeled dangerous, 24.4%), while white defendants get more false negatives (wrongly labeled safe, 17.7%). |
+| **Non-linear effects matter** | The GAM (AUC = 0.62) and XGBoost (AUC = 0.70) substantially outperform linear models (AUC = 0.57). The relationship between predictors and errors is non-linear in ways that quadratic terms alone can't capture. |
 
 <p align="center">
   <img src="figures/error_rates_by_race.png" width="600" alt="COMPAS error rates by race showing African-Americans have the highest false positive rate">
@@ -28,24 +28,24 @@ The errors are not random. Four patterns emerged consistently across models:
 ## Methods
 
 ### Regression Analysis
-- **Logistic Regression** — baseline with 17 features including interaction terms (age × race, priors × race)
-- **LASSO (L1)** — feature selection with 10-fold cross-validated lambda
-- **Ridge (L2)** — coefficient shrinkage with cross-validated regularization
+- **Logistic Regression** as a baseline with 17 features including interaction terms (age x race, priors x race)
+- **LASSO (L1)** for feature selection with 10-fold cross-validated lambda
+- **Ridge (L2)** for coefficient shrinkage with cross-validated regularization
 
-All three produced nearly identical coefficients, confirming findings are robust to regularization.
+All three produced nearly identical coefficients, which is reassuring: the findings are robust to regularization choice.
 
 ### Generalized Additive Model (GAM)
-Smooth spline functions replace the crude quadratic terms used in the original analysis, revealing the true non-linear shape of how age, criminal history, and COMPAS scores relate to prediction errors.
+Instead of the crude quadratic terms from the original analysis, the GAM fits smooth spline functions for each continuous predictor. This lets the data show us the actual shape of how age, criminal history, and COMPAS scores relate to prediction errors.
 
 <p align="center">
   <img src="figures/gam_partial_dependence.png" width="700" alt="GAM partial dependence plots showing non-linear effects of age, priors, and decile score">
 </p>
 
 ### Gradient Boosting (XGBoost) + SHAP
-Tree-based model capturing non-linear effects and interactions automatically. SHAP values provide individual-level explanations of which features drive each prediction.
+A tree-based model that captures non-linear effects and interactions automatically. SHAP values give individual-level explanations of which features drive each prediction.
 
 ### Separate False Positive / False Negative Models
-Because false positives harm *individuals* (wrongly detained) and false negatives harm *society* (dangerous person released), modeling them separately reveals divergent predictors — explaining why `is_caucasian` had a counterintuitive positive coefficient in the combined model.
+False positives and false negatives are fundamentally different kinds of harm: a false positive means someone is wrongly detained, while a false negative means a dangerous person is released. Modeling them separately reveals divergent predictors and explains why `is_caucasian` had a counterintuitive positive coefficient in the combined model.
 
 <p align="center">
   <img src="figures/fp_vs_fn_coefficients.png" width="600" alt="Coefficients diverge dramatically between false positive and false negative models">
@@ -65,8 +65,8 @@ Because false positives harm *individuals* (wrongly detained) and false negative
 
 ProPublica's COMPAS dataset from Broward County, Florida (2013-2014):
 - **n = 17,479** after cleaning (removed unknown outcomes and invalid scores)
-- **Outcome:** `is_recid` — whether the defendant was rearrested within two years
-- **Prediction:** `decile_score >= 5` — COMPAS's high-risk classification
+- **Outcome:** `is_recid`, whether the defendant was rearrested within two years
+- **Prediction:** `decile_score >= 5`, COMPAS's high-risk classification
 
 Source: [ProPublica COMPAS Analysis (2016)](https://github.com/propublica/compas-analysis)
 
@@ -93,7 +93,7 @@ jupyter notebook notebooks/analysis.ipynb
 
 ## Context
 
-This project was originally completed as the final project for the Statistical Inference course at the Barcelona School of Economics (MSc in Data Science, 2025), in collaboration with Karthik Selvan. It has since been extended with GAM analysis, separate FP/FN modeling, and XGBoost with SHAP interpretability.
+This started as the final project for the Statistical Inference course at the Barcelona School of Economics (MSc in Data Science, 2025), done in collaboration with Karthik Selvan. I've since extended it with GAM analysis, separate FP/FN modeling, and XGBoost with SHAP interpretability.
 
 ## License
 
